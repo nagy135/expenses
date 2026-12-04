@@ -31,3 +31,17 @@ CREATE TABLE IF NOT EXISTS records (
   amount_cents INTEGER NOT NULL CHECK (amount_cents != 0)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS records_month_date ON records (month, date DESC);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash TEXT PRIMARY KEY,
+  credential_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions (expires_at);
+
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  client TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS auth_attempts_expiry ON auth_attempts (expires_at);

@@ -181,3 +181,19 @@ section.panel{background:var(--sheet);border:1px solid var(--rule);border-radius
   .month button{width:26px;height:30px}
   .record-dialog{padding:15px}
 }
+
+.login{min-height:100svh;display:grid;place-items:center;padding:24px}
+.login-card{width:min(100%,390px);background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:28px}
+.login-card .brand-mark i:nth-child(1){background:var(--bills)}
+.login-card .brand-mark i:nth-child(2){background:var(--spend)}
+.login-card .brand-mark i:nth-child(3){background:var(--debt)}
+.login-card .brand-mark i:nth-child(4){background:var(--save)}
+.login-card h1{font-size:25px;line-height:1.2;letter-spacing:-.02em;margin:12px 0 24px}
+.login-card form{display:grid;gap:14px}
+.login-card label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.login-card input:not([type=checkbox]){width:100%;border:1px solid var(--rule);background:var(--paper);border-radius:7px;padding:9px;font-size:16px}
+.login-card .remember{display:flex;align-items:center;gap:8px;font-weight:400}
+.login-card .remember input{margin:0;accent-color:var(--bills);width:16px;height:16px}
+.login-card .form-error{color:var(--over);margin:0;font-size:14px}
+.login-card .action{padding:10px 12px}
+.action.sign-out{border-color:transparent;background:none;color:var(--ink-2)}

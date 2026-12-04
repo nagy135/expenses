@@ -5,8 +5,14 @@ A personal expense tracker built with TanStack Start and SQLite. Use Node.js 24 
 ```bash
 npm ci
 npm run db:init
-npm run dev
+umask 077
+read -rs password
+printf '%s\n' "$password" | node scripts/hash-password.mjs > data/dev-password
+unset password
+EXPENSES_PASSWORD_FILE="$PWD/data/dev-password" npm run dev
 ```
+
+Enter the password when `read` waits for input. Sign in as `viktor`.
 
 ```bash
 npm run build

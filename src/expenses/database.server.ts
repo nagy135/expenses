@@ -9,7 +9,7 @@ import { readArchive, sheetMonth } from './workbook.server'
 
 let connection: DatabaseSync | undefined
 
-function db() {
+export function openExpensesDatabase() {
   if (connection) return connection
   const path = resolve(process.env.EXPENSES_DB_PATH || 'data/expenses.sqlite')
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
@@ -39,7 +39,7 @@ type RecordRow = {
 }
 
 export function readMonth(month: string): MonthData {
-  const database = db()
+  const database = openExpensesDatabase()
   const sheets = (database.prepare('SELECT gid, name FROM sheets ORDER BY position').all() as SheetRow[])
     .map((sheet) => ({ ...sheet, month: sheetMonth(sheet.name) }))
   const sheet = sheets.find((item) => item.month === month)
@@ -75,7 +75,7 @@ export function readMonth(month: string): MonthData {
 }
 
 export function writeRecord(record: RecordRow) {
-  const database = db()
+  const database = openExpensesDatabase()
   const result = database.prepare(`
     INSERT INTO records (id, month, date, type, category, description, notes, amount_cents)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)

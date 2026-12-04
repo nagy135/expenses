@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { RecordDialog } from './record-dialog'
+import { signOut } from './login-functions'
 import { categoryKey, dayLabel, entryTypes, euros, isMonth, labels, monthLabel, shiftMonth, signedAmount, today } from './model'
 import type { BudgetLine, EntryType, LedgerEntry, LedgerType, MonthData } from './model'
 
@@ -25,6 +26,7 @@ export function Dashboard({
   const [filter, setFilter] = useState<Filter>({ type: 'all' })
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const [status, setStatus] = useState('')
   const currentMonth = today().slice(0, 7)
   const previous = shiftMonth(data.month, -1)
@@ -57,6 +59,17 @@ export function Dashboard({
   function clearFilters() {
     setFilter({ type: 'all' })
     setSearch('')
+  }
+
+  async function onSignOut() {
+    setSigningOut(true)
+    try {
+      await signOut()
+      window.location.reload()
+    } catch {
+      setStatus('Could not sign out. Try again.')
+      setSigningOut(false)
+    }
   }
 
   async function onSaved() {
@@ -93,6 +106,7 @@ export function Dashboard({
           <button type="button" className="action primary" onClick={() => { setStatus(''); setAdding(true) }}>
             Add record
           </button>
+          <button type="button" className="action sign-out" disabled={signingOut} onClick={onSignOut}>Sign out</button>
         </div>
       </header>
 

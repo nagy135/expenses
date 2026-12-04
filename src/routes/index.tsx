@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 
 import { Dashboard } from '../expenses/dashboard'
 import { loadMonth } from '../expenses/functions'
+import { Login } from '../expenses/login'
 import { isMonth } from '../expenses/model'
 
 export const Route = createFileRoute('/')({
@@ -16,6 +17,7 @@ function Home() {
   const data = Route.useLoaderData()
   const navigate = useNavigate({ from: '/' })
   const router = useRouter()
+  if (!data) return <Login />
   return (
     <Dashboard
       key={data.month}

@@ -3,12 +3,13 @@ import { setResponseHeader } from '@tanstack/react-start/server'
 
 import { readMonth, writeRecord } from './database.server'
 import { isDate, isEntryType, isMonth, today } from './model'
+import { hasSession } from './session.server'
 
 export const loadMonth = createServerFn({ method: 'GET' })
   .validator((month: unknown) => isMonth(month) ? month : today().slice(0, 7))
   .handler(({ data }) => {
     setResponseHeader('Cache-Control', 'private, no-store')
-    return readMonth(data)
+    return hasSession() ? readMonth(data) : null
   })
 
 export type RecordInput = {
@@ -26,6 +27,7 @@ export const addRecord = createServerFn({ method: 'POST' })
   .validator((value: RecordInput) => value)
   .handler(({ data }) => {
     setResponseHeader('Cache-Control', 'private, no-store')
+    if (!hasSession()) return { error: 'Your session expired. Reload to sign in again.' }
     if (!data || !isMonth(data.month) || !isDate(data.date) || !data.date.startsWith(data.month + '-')) {
       return { error: 'Choose a date in the selected month.' }
     }
