@@ -45,3 +45,19 @@ CREATE TABLE IF NOT EXISTS auth_attempts (
   expires_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS auth_attempts_expiry ON auth_attempts (expires_at);
+
+CREATE TABLE IF NOT EXISTS record_recurrence (
+  month TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  each_month INTEGER NOT NULL CHECK (each_month IN (0, 1)),
+  PRIMARY KEY (month, record_id)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS month_budget_lines (
+  month TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('income', 'bills', 'expenses', 'debt', 'savings')),
+  label TEXT NOT NULL,
+  label_key TEXT NOT NULL,
+  planned INTEGER,
+  PRIMARY KEY (month, type, label_key)
+) STRICT;

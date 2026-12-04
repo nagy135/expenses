@@ -65,6 +65,10 @@ export function readArchive(month: string, cells: Cells) {
   const categories = new Map<string, EntryType>()
   const totals: MonthData['totals'] = { income: 0, bills: 0, expenses: 0, debt: 0, savings: 0 }
   const manual: LedgerEntry[] = []
+  const divider = [...cells].reduce((first, [address, cell]) => {
+    const row = /^K([0-9]+)$/.exec(address)?.[1]
+    return row && +row >= 60 && /^#{4,}$/.test(text(cell.value)) ? Math.min(first, +row) : first
+  }, Number.POSITIVE_INFINITY)
 
   for (const group of groups) {
     totals[group.type] = cents(get('G', group.summary)) ?? 0
@@ -86,6 +90,7 @@ export function readArchive(month: string, cells: Cells) {
           description: label,
           notes: '',
           amountCents: actual,
+          eachMonth: group.type === 'income',
         })
       }
     }
@@ -108,6 +113,7 @@ export function readArchive(month: string, cells: Cells) {
       notes,
       amountCents,
       amountLabel: amountCents === null ? text(cell.value) : undefined,
+      eachMonth: Number.isFinite(divider) && row < divider,
     })
   }
   for (const entry of manual) {

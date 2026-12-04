@@ -207,3 +207,13 @@ section.panel{background:var(--sheet);border:1px solid var(--rule);border-radius
 .income-table tbody tr,.income-table tfoot{border-top:1px solid var(--rule)}
 .income-table td{white-space:nowrap}
 .income-table tfoot{font-weight:700}
+
+.month-status{margin:12px 0 0}
+.record-actions{display:grid;justify-items:end;gap:2px}
+.edit-record{border:0;background:none;color:var(--ink-2);font-size:12px;cursor:pointer;padding:3px 4px;margin-right:-4px}
+.edit-record:hover{text-decoration:underline}
+.detail .repeating{color:var(--save);font-weight:600}
+.record-dialog .repeat-control{display:flex;align-items:flex-start;gap:9px}
+.record-dialog .repeat-control input{margin:2px 0 0;width:16px;height:16px;flex:none;accent-color:var(--bills)}
+.record-dialog .repeat-control small{display:block;color:var(--ink-2);font-weight:400}
+.record-dialog .imported-record{display:flex;justify-content:space-between;gap:8px;color:var(--ink);overflow-wrap:anywhere}

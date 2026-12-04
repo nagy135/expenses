@@ -21,6 +21,7 @@ export type LedgerEntry = {
   notes: string
   amountCents: number | null
   amountLabel?: string
+  eachMonth: boolean
 }
 
 export type BudgetLine = {
@@ -82,4 +83,14 @@ export function signedAmount(entry: LedgerEntry) {
 
 export function categoryKey(value: string) {
   return value.trim().toLowerCase()
+}
+
+export function canRepeat(entry: LedgerEntry): entry is LedgerEntry & { type: EntryType; amountCents: number } {
+  return isEntryType(entry.type) && entry.amountCents !== null && entry.amountCents !== 0
+}
+
+export function dateInMonth(month: string, day = 1) {
+  const [year, part] = month.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, part, 0)).getUTCDate()
+  return month + '-' + String(Math.min(day, lastDay)).padStart(2, '0')
 }

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { RecordDialog } from './record-dialog'
+import { copyMonth } from './functions'
 import { signOut } from './login-functions'
-import { categoryKey, dayLabel, entryTypes, euros, isMonth, labels, monthLabel, shiftMonth, signedAmount, today } from './model'
+import { canRepeat, categoryKey, dayLabel, entryTypes, euros, isMonth, labels, monthLabel, shiftMonth, signedAmount, today } from './model'
 import type { BudgetLine, EntryType, LedgerEntry, LedgerType, MonthData } from './model'
 
 const outflows = ['bills', 'expenses', 'debt', 'savings'] as const
@@ -25,7 +26,8 @@ export function Dashboard({
 }) {
   const [filter, setFilter] = useState<Filter>({ type: 'all' })
   const [search, setSearch] = useState('')
-  const [adding, setAdding] = useState(false)
+  const [editor, setEditor] = useState<{ record?: LedgerEntry } | null>(null)
+  const [copying, setCopying] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [status, setStatus] = useState('')
   const currentMonth = today().slice(0, 7)
@@ -73,14 +75,40 @@ export function Dashboard({
   }
 
   async function onSaved() {
-    setAdding(false)
-    clearFilters()
-    setStatus('Record added.')
+    if (!editor?.record) clearFilters()
+    setStatus(editor?.record ? 'Record updated.' : 'Record added.')
+    setEditor(null)
     try {
       await onRecordsChange()
     } catch {
       setStatus('Record saved. Reload to see the updated month.')
     }
+  }
+
+  async function onCopyPreviousMonth() {
+    setCopying(true)
+    setStatus('')
+    try {
+      const result = await copyMonth({ data: data.month })
+      if (result.error !== null) {
+        setStatus(result.error)
+        return
+      }
+      const { records, budgetLines } = result
+      setStatus(records || budgetLines
+        ? `Copied ${records} recurring ${records === 1 ? 'record' : 'records'} and ${budgetLines} budget ${budgetLines === 1 ? 'line' : 'lines'}.`
+        : 'No new recurring records or budget lines to copy.')
+      await onRecordsChange()
+    } catch {
+      setStatus('Could not confirm the copy. Reload to check the month or try again.')
+    } finally {
+      setCopying(false)
+    }
+  }
+
+  function editRecord(record?: LedgerEntry) {
+    setStatus('')
+    setEditor({ record })
   }
 
   return (
@@ -103,12 +131,18 @@ export function Dashboard({
               onClick={() => onMonthChange(next)}>›</button>
           </div>
           <button type="button" className="action" onClick={() => onMonthChange(today().slice(0, 7))}>Today</button>
-          <button type="button" className="action primary" onClick={() => { setStatus(''); setAdding(true) }}>
+          {data.importedMonths.includes(previous) && (
+            <button type="button" className="action" disabled={copying} onClick={onCopyPreviousMonth}>
+              {copying ? 'Copying…' : 'Copy previous month'}
+            </button>
+          )}
+          <button type="button" className="action primary" onClick={() => editRecord()}>
             Add record
           </button>
           <button type="button" className="action sign-out" disabled={signingOut} onClick={onSignOut}>Sign out</button>
         </div>
       </header>
+      {status && <p role="status" className="status month-status">{status}</p>}
 
       <section className="allot" aria-labelledby="allocation-title">
         <div className="headline">
@@ -174,7 +208,7 @@ export function Dashboard({
         </div>
 
         <section className="panel" aria-labelledby="ledger-title">
-          <div className="lhead"><h2 id="ledger-title">Ledger</h2><span role="status" className="status">{status}</span></div>
+          <div className="lhead"><h2 id="ledger-title">Ledger</h2></div>
           <div className="filters" role="group" aria-label="Filter by record type">
             {(['all', ...entryTypes, ...(data.entries.some((entry) => entry.type === 'uncategorized')
               ? ['uncategorized'] as const : [])] as const).map((type) => (
@@ -203,10 +237,17 @@ export function Dashboard({
                       <strong>{entry.description}</strong>
                       <small>{entry.category === entry.description ? labels[entry.type] : entry.category}</small>
                       {entry.notes && <small className="entry-note">{entry.notes}</small>}
+                      {entry.eachMonth && <small className="repeating">Each month</small>}
                     </div>
-                    <span className={'a' + (signedAmount(entry) > 0 ? ' in' : '')}>
-                      {entry.amountCents === null ? entry.amountLabel || '—' : euros(signedAmount(entry))}
-                    </span>
+                    <div className="record-actions">
+                      <span className={'a' + (signedAmount(entry) > 0 ? ' in' : '')}>
+                        {entry.amountCents === null ? entry.amountLabel || '—' : euros(signedAmount(entry))}
+                      </span>
+                      {(!entry.id.startsWith('archive-') || canRepeat(entry)) && (
+                        <button type="button" className="edit-record" aria-label={'Edit ' + entry.description}
+                          onClick={() => editRecord(entry)}>Edit</button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -221,8 +262,8 @@ export function Dashboard({
           </div>
         </section>
       </div>
-      {adding && <RecordDialog month={data.month} budgets={data.budgets}
-        onClose={() => setAdding(false)} onSaved={onSaved} />}
+      {editor && <RecordDialog month={data.month} budgets={data.budgets} record={editor.record}
+        onClose={() => setEditor(null)} onSaved={onSaved} />}
     </main>
   )
 }
