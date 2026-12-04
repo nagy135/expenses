@@ -52,9 +52,10 @@ export function readMonth(month: string): MonthData {
 
   const entries = newRows.map((row): LedgerEntry => {
     archive.totals[row.type] += row.amount_cents
-    const budget = archive.budgets.find((line) => line.type === row.type && categoryKey(line.label) === categoryKey(row.category))
-    if (budget) budget.actual += row.amount_cents
-    else archive.budgets.push({ label: row.category, type: row.type, planned: null, actual: row.amount_cents })
+    const label = row.type === 'income' && row.category === 'Uncategorized' ? row.description : row.category
+    const budget = archive.budgets.find((line) => line.type === row.type && categoryKey(line.label) === categoryKey(label))
+    if (budget) budget.actual = (budget.actual ?? 0) + row.amount_cents
+    else archive.budgets.push({ label, type: row.type, planned: null, actual: row.amount_cents })
     return {
       id: row.id,
       date: row.date,

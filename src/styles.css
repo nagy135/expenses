@@ -197,3 +197,13 @@ section.panel{background:var(--sheet);border:1px solid var(--rule);border-radius
 .login-card .form-error{color:var(--over);margin:0;font-size:14px}
 .login-card .action{padding:10px 12px}
 .action.sign-out{border-color:transparent;background:none;color:var(--ink-2)}
+
+.budget-stack{display:grid;gap:inherit;min-width:0}
+.income-table{width:100%;margin-top:8px;border-collapse:collapse;font-size:14px}
+.income-table th,.income-table td{padding:9px 0 9px 10px;text-align:right}
+.income-table :is(th,td):first-child{padding-left:0;text-align:left;overflow-wrap:anywhere}
+.income-table thead th{color:var(--ink-2);font-size:12px;font-weight:600}
+.income-table tbody th{font-weight:500}
+.income-table tbody tr,.income-table tfoot{border-top:1px solid var(--rule)}
+.income-table td{white-space:nowrap}
+.income-table tfoot{font-weight:700}

@@ -27,7 +27,7 @@ export type BudgetLine = {
   label: string
   type: EntryType
   planned: number | null
-  actual: number
+  actual: number | null
 }
 
 export type MonthData = {

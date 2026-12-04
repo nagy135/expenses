@@ -143,32 +143,35 @@ export function Dashboard({
       </section>
 
       <div className="grid">
-        <section className="panel" aria-labelledby="budget-title">
-          <h2 id="budget-title">Budget vs actual</h2>
-          <p className="sub">Income {euros(data.totals.income)} · Outflow {euros(spent)}</p>
-          {data.budgets.length ? (
-            <>
-              <h3 className="gh">Planned outgoings</h3>
-              <ul className="group">
-                {outflows.filter((type) => type !== 'expenses').map((type) => {
-                  const lines = data.budgets.filter((line) => line.type === type && line.planned !== null)
-                  return <BudgetRow key={type} line={{
-                    label: labels[type], type, actual: data.totals[type],
-                    planned: lines.length ? lines.reduce((sum, line) => sum + (line.planned ?? 0), 0) : null,
-                  }} pressed={filter.type === type && !filter.category} onSelect={() => selectBudget(type)} />
-                })}
-              </ul>
-              <h3 className="gh">Spending categories</h3>
-              <ul className="group">
-                {data.budgets.filter((line) => line.type === 'expenses').map((line, index) => (
-                  <BudgetRow key={line.label + index} line={line}
-                    pressed={filter.type === line.type && filter.category === line.label}
-                    onSelect={() => selectBudget(line.type, line.label)} />
-                ))}
-              </ul>
-            </>
-          ) : <p className="quiet">No budget for this month.</p>}
-        </section>
+        <div className="budget-stack">
+          <IncomeSection lines={data.budgets.filter((line) => line.type === 'income')} actualTotal={data.totals.income} />
+          <section className="panel" aria-labelledby="budget-title">
+            <h2 id="budget-title">Budget vs actual</h2>
+            <p className="sub">Outflow {euros(spent)}</p>
+            {data.budgets.length ? (
+              <>
+                <h3 className="gh">Planned outgoings</h3>
+                <ul className="group">
+                  {outflows.filter((type) => type !== 'expenses').map((type) => {
+                    const lines = data.budgets.filter((line) => line.type === type && line.planned !== null)
+                    return <BudgetRow key={type} line={{
+                      label: labels[type], type, actual: data.totals[type],
+                      planned: lines.length ? lines.reduce((sum, line) => sum + (line.planned ?? 0), 0) : null,
+                    }} pressed={filter.type === type && !filter.category} onSelect={() => selectBudget(type)} />
+                  })}
+                </ul>
+                <h3 className="gh">Spending categories</h3>
+                <ul className="group">
+                  {data.budgets.filter((line) => line.type === 'expenses').map((line, index) => (
+                    <BudgetRow key={line.label + index} line={line}
+                      pressed={filter.type === line.type && filter.category === line.label}
+                      onSelect={() => selectBudget(line.type, line.label)} />
+                  ))}
+                </ul>
+              </>
+            ) : <p className="quiet">No budget for this month.</p>}
+          </section>
+        </div>
 
         <section className="panel" aria-labelledby="ledger-title">
           <div className="lhead"><h2 id="ledger-title">Ledger</h2><span role="status" className="status">{status}</span></div>
@@ -224,10 +227,45 @@ export function Dashboard({
   )
 }
 
+function IncomeSection({ lines, actualTotal }: { lines: BudgetLine[]; actualTotal: number }) {
+  const planned = lines.flatMap((line) => line.planned === null ? [] : [line.planned])
+  const plannedTotal = planned.length ? planned.reduce((sum, amount) => sum + amount, 0) : null
+
+  return (
+    <section className="panel" aria-labelledby="income-title">
+      <h2 id="income-title">Income</h2>
+      {lines.length ? (
+        <table className="income-table" aria-labelledby="income-title">
+          <thead>
+            <tr><th scope="col">Income source</th><th scope="col">Budget</th><th scope="col">Actual</th></tr>
+          </thead>
+          <tbody>
+            {lines.map((line, index) => (
+              <tr key={index}>
+                <th scope="row">{line.label}</th>
+                <td>{line.planned === null ? '—' : euros(line.planned)}</td>
+                <td>{line.actual === null ? '—' : euros(line.actual)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td>{plannedTotal === null ? '—' : euros(plannedTotal)}</td>
+              <td>{euros(actualTotal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      ) : <p className="quiet">No income for this month yet.</p>}
+    </section>
+  )
+}
+
 function BudgetRow({
   line, pressed, onSelect,
 }: { line: BudgetLine; pressed: boolean; onSelect: () => void }) {
-  const { actual, planned } = line
+  const { planned } = line
+  const actual = line.actual ?? 0
   const base = Math.max(planned ?? 0, actual, 1)
   const budgetWidth = Math.max(0, planned ?? 0) / base * 100
   const actualWidth = Math.max(0, actual) / base * 100

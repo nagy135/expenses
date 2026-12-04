@@ -72,7 +72,7 @@ export function readArchive(month: string, cells: Cells) {
       const label = text(get(group.label, row))
       if (!label) continue
       const planned = cents(get(group.plan, row))
-      const actual = cents(get(group.actual, row)) ?? 0
+      const actual = cents(get(group.actual, row))
       budgets.push({ label, type: group.type, planned, actual })
       const key = categoryKey(label)
       if (!categories.has(key)) categories.set(key, group.type)
