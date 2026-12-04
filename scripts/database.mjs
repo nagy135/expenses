@@ -23,29 +23,7 @@ closeSync(openSync(path, 'a', 0o600))
 
 const database = new DatabaseSync(path)
 try {
-  database.exec(`
-    PRAGMA busy_timeout = 5000;
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE IF NOT EXISTS workbooks (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      name TEXT NOT NULL,
-      source TEXT NOT NULL
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS sheets (
-      gid INTEGER PRIMARY KEY,
-      workbook_id INTEGER NOT NULL REFERENCES workbooks(id) ON DELETE CASCADE,
-      position INTEGER NOT NULL UNIQUE,
-      name TEXT NOT NULL UNIQUE,
-      merged_ranges TEXT NOT NULL CHECK (json_valid(merged_ranges))
-    ) STRICT;
-    CREATE TABLE IF NOT EXISTS cells (
-      sheet_gid INTEGER NOT NULL REFERENCES sheets(gid) ON DELETE CASCADE,
-      address TEXT NOT NULL,
-      record TEXT NOT NULL CHECK (json_valid(record)),
-      PRIMARY KEY (sheet_gid, address)
-    ) STRICT;
-  `)
+  database.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
 
   if (workbook) importWorkbook(workbook)
   else console.log('SQLite database initialized.')

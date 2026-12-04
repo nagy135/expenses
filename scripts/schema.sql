@@ -1,0 +1,33 @@
+PRAGMA busy_timeout = 5000;
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS workbooks (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  name TEXT NOT NULL,
+  source TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS sheets (
+  gid INTEGER PRIMARY KEY,
+  workbook_id INTEGER NOT NULL REFERENCES workbooks(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL UNIQUE,
+  name TEXT NOT NULL UNIQUE,
+  merged_ranges TEXT NOT NULL CHECK (json_valid(merged_ranges))
+) STRICT;
+CREATE TABLE IF NOT EXISTS cells (
+  sheet_gid INTEGER NOT NULL REFERENCES sheets(gid) ON DELETE CASCADE,
+  address TEXT NOT NULL,
+  record TEXT NOT NULL CHECK (json_valid(record)),
+  PRIMARY KEY (sheet_gid, address)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS records (
+  id TEXT PRIMARY KEY,
+  month TEXT NOT NULL,
+  date TEXT NOT NULL CHECK (substr(date, 1, 7) = month),
+  type TEXT NOT NULL CHECK (type IN ('income', 'bills', 'expenses', 'debt', 'savings')),
+  category TEXT NOT NULL,
+  description TEXT NOT NULL,
+  notes TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents != 0)
+) STRICT;
+CREATE INDEX IF NOT EXISTS records_month_date ON records (month, date DESC);

@@ -1,0 +1,57 @@
+import { createServerFn } from '@tanstack/react-start'
+import { setResponseHeader } from '@tanstack/react-start/server'
+
+import { readMonth, writeRecord } from './database.server'
+import { isDate, isEntryType, isMonth, today } from './model'
+
+export const loadMonth = createServerFn({ method: 'GET' })
+  .validator((month: unknown) => isMonth(month) ? month : today().slice(0, 7))
+  .handler(({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store')
+    return readMonth(data)
+  })
+
+export type RecordInput = {
+  id: string
+  month: string
+  date: string
+  type: string
+  category: string
+  description: string
+  notes: string
+  amount: string
+}
+
+export const addRecord = createServerFn({ method: 'POST' })
+  .validator((value: RecordInput) => value)
+  .handler(({ data }) => {
+    setResponseHeader('Cache-Control', 'private, no-store')
+    if (!data || !isMonth(data.month) || !isDate(data.date) || !data.date.startsWith(data.month + '-')) {
+      return { error: 'Choose a date in the selected month.' }
+    }
+    if (!isEntryType(data.type) || typeof data.id !== 'string'
+      || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(data.id)) {
+      return { error: 'Check the record type and try again.' }
+    }
+    const description = typeof data.description === 'string' ? data.description.trim() : ''
+    const category = typeof data.category === 'string' ? data.category.trim() : ''
+    const notes = typeof data.notes === 'string' ? data.notes.trim() : ''
+    if (!description || description.length > 140 || category.length > 80 || notes.length > 500) {
+      return { error: 'Enter a description and check the length of the other fields.' }
+    }
+    const amount = typeof data.amount === 'string' ? data.amount.trim().replace(',', '.') : ''
+    if (!/^-?\d{1,8}(?:\.\d{1,2})?$/.test(amount) || Number(amount) === 0) {
+      return { error: 'Enter a nonzero euro amount with up to two decimal places.' }
+    }
+    const saved = writeRecord({
+      id: data.id,
+      month: data.month,
+      date: data.date,
+      type: data.type,
+      category: category || 'Uncategorized',
+      description,
+      notes,
+      amount_cents: Math.round(Number(amount) * 100),
+    })
+    return saved ? { error: null } : { error: 'This form was already saved. Close it and add a new record.' }
+  })
