@@ -2,14 +2,7 @@ export const entryTypes = ['income', 'bills', 'expenses', 'debt', 'savings'] as 
 export type EntryType = (typeof entryTypes)[number]
 export type LedgerType = EntryType | 'uncategorized'
 
-export const labels: Record<LedgerType, string> = {
-  income: 'Income',
-  bills: 'Bills',
-  expenses: 'Expenses',
-  debt: 'Debt',
-  savings: 'Savings',
-  uncategorized: 'Uncategorized',
-}
+export const uncategorizedName = 'Uncategorized'
 
 export type LedgerEntry = {
   id: string
@@ -78,20 +71,24 @@ export function shiftMonth(month: string, offset: number) {
   return new Date(Date.UTC(year, part - 1 + offset, 1)).toISOString().slice(0, 7)
 }
 
-const monthFormat = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const amountFormat = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const defaultCurrency = 'EUR'
 
-export const monthLabel = (month: string) => monthFormat.format(new Date(month + '-01T00:00:00Z'))
-export const dayLabel = (date: string) => dateFormat.format(new Date(date + 'T00:00:00Z'))
-export function formatMoney(cents: number, currency = defaultCurrency) {
+export function monthLabel(month: string, locale = 'en') {
+  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(month + '-01T00:00:00Z'))
+}
+
+export function dayLabel(date: string, locale = 'en') {
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    .format(new Date(date + 'T00:00:00Z'))
+}
+
+export function formatMoney(cents: number, currency = defaultCurrency, locale = 'en') {
+  const decimals = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
   if (/^[A-Z]{3}$/.test(currency)) {
-    return new Intl.NumberFormat('en', {
-      style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
-    }).format(cents / 100)
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, ...decimals }).format(cents / 100)
   }
-  return (cents < 0 ? '−' : '') + currency + amountFormat.format(Math.abs(cents) / 100)
+  return (cents < 0 ? '−' : '') + currency + new Intl.NumberFormat(locale, decimals).format(Math.abs(cents) / 100)
 }
 
 export function parseAmount(input: string): number | null | undefined {

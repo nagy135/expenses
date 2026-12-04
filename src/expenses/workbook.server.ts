@@ -1,4 +1,4 @@
-import { categoryKey, currencyInput, defaultCurrency, isDate } from './model'
+import { categoryKey, currencyInput, defaultCurrency, isDate, uncategorizedName } from './model'
 import type { BudgetLine, EntryType, LedgerEntry, MonthData } from './model'
 
 type Cell = { value: unknown; formula?: string; note?: string }
@@ -107,7 +107,7 @@ export function readArchive(month: string, cells: Cells) {
     const match = /^E([0-9]+)$/.exec(address)
     if (!match || Number(match[1]) < 60 || cell.value === null || cell.value === '') continue
     const row = Number(match[1])
-    const category = text(get('F', row)) || 'Uncategorized'
+    const category = text(get('F', row)) || uncategorizedName
     const notes = text(get('K', row))
     const amountCents = cents(cell.value)
     entries.push({

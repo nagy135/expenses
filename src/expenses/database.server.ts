@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import schema from '../../scripts/schema.sql?raw'
-import { canRepeat, categoryKey, monthLabel } from './model'
+import { canRepeat, categoryKey, uncategorizedName } from './model'
 import type { BudgetLine, EntryType, LedgerEntry, MonthData } from './model'
 import { readArchive, sheetMonth } from './workbook.server'
 
@@ -62,7 +62,7 @@ export function readLegacyMonth(month: string): { setup: BudgetLine[]; data: Mon
 
   const entries = newRows.map((row): LedgerEntry => {
     archive.totals[row.type] += row.amount_cents
-    const label = row.type === 'income' && row.category === 'Uncategorized' ? row.description : row.category
+    const label = row.type === 'income' && row.category === uncategorizedName ? row.description : row.category
     const budget = budgets.find((line) => line.type === row.type && categoryKey(line.label) === categoryKey(label))
     if (budget) budget.actual = (budget.actual ?? 0) + row.amount_cents
     else budgets.push({ label, type: row.type, planned: null, actual: row.amount_cents })
@@ -95,7 +95,7 @@ export function readLegacyMonth(month: string): { setup: BudgetLine[]; data: Mon
         eachMonth: canRepeat(entry) && (recurrence.get(entry.id) ?? entry.eachMonth),
       }))],
       month,
-      title: monthLabel(month),
+      title: '',
       currency: archive.currency,
       importedMonths,
     },

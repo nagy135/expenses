@@ -3,10 +3,10 @@ import type { FormEvent } from 'react'
 
 import { EditorActions, EditorDialog } from './editor-dialog'
 import { removeItem, saveItem, saveSettings } from './functions'
-import { entryTypes, isEntryType, isMonth, labels, monthLabel, parseAmount } from './model'
+import { useLocale } from './locale'
+import type { MessageKey } from './translations'
+import { entryTypes, isEntryType, isMonth, parseAmount } from './model'
 import type { BudgetLine, EntryType, MonthData } from './model'
-
-const amountText = (cents?: number | null) => cents == null ? '' : (cents / 100).toFixed(2)
 
 export function BudgetDialog({ month, currency, group, line, onClose, onSaved }: {
   month: string
@@ -14,13 +14,14 @@ export function BudgetDialog({ month, currency, group, line, onClose, onSaved }:
   group: EntryType
   line?: BudgetLine
   onClose: () => void
-  onSaved: (message: string) => void
+  onSaved: (message: MessageKey) => void
 }) {
+  const { t, month: monthName, amount } = useLocale()
   const [type, setType] = useState<EntryType>(line?.type ?? group)
   const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const [error, setError] = useState('')
-  const title = line ? 'Edit budget item' : 'Add budget item'
+  const [error, setError] = useState<MessageKey | null>(null)
+  const title = t(line ? 'editBudgetItem' : 'addBudgetItem')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -28,7 +29,7 @@ export function BudgetDialog({ month, currency, group, line, onClose, onSaved }:
     const form = new FormData(event.currentTarget)
     const actual = String(form.get('actual') ?? '')
     setSaving(true)
-    setError('')
+    setError(null)
     try {
       const result = await saveItem({
         data: {
@@ -43,9 +44,9 @@ export function BudgetDialog({ month, currency, group, line, onClose, onSaved }:
         },
       })
       if (result.error) setError(result.error)
-      else onSaved(line ? 'Budget item updated.' : 'Budget item added.')
+      else onSaved(line ? 'budgetUpdated' : 'budgetAdded')
     } catch {
-      setError('Could not confirm the save. Try again.')
+      setError('saveFailed')
     } finally {
       setSaving(false)
     }
@@ -61,9 +62,9 @@ export function BudgetDialog({ month, currency, group, line, onClose, onSaved }:
     try {
       const result = await removeItem({ data: { month, id: line.id, kind: 'budget' } })
       if (result.error) setError(result.error)
-      else onSaved('Budget item removed.')
+      else onSaved('budgetRemoved')
     } catch {
-      setError('Could not confirm the removal.')
+      setError('removeFailed')
     } finally {
       setSaving(false)
     }
@@ -71,34 +72,34 @@ export function BudgetDialog({ month, currency, group, line, onClose, onSaved }:
 
   return (
     <EditorDialog title={title} busy={saving} onClose={onClose}>
-      {(close) => <form method="post" onSubmit={submit}>
-        <header><h2>{title}</h2><p>{monthLabel(month)}</p></header>
-        <label>Name<input name="label" required maxLength={80} defaultValue={line?.label} autoFocus /></label>
-        <label>Group<select value={type} onChange={(event) => {
+      {(close) => <form method="post" noValidate onSubmit={submit}>
+        <header><h2>{title}</h2><p>{monthName(month)}</p></header>
+        <label>{t('name')}<input name="label" required maxLength={80} defaultValue={line?.label} autoFocus /></label>
+        <label>{t('group')}<select value={type} onChange={(event) => {
           if (isEntryType(event.target.value)) setType(event.target.value)
-        }}>{entryTypes.map((option) => <option key={option} value={option}>{labels[option]}</option>)}</select></label>
+        }}>{entryTypes.map((option) => <option key={option} value={option}>{t(option)}</option>)}</select></label>
         <div className="form-grid">
-          <label>Budget ({currency})<input name="planned" inputMode="decimal" maxLength={12}
-            defaultValue={amountText(line?.planned)} /></label>
-          <label>Actual ({currency})<input name="actual" inputMode="decimal" maxLength={12}
-            defaultValue={amountText(line?.actual)} aria-describedby="actual-hint" /></label>
+          <label>{t('budgetIn', { currency })}<input name="planned" inputMode="decimal" maxLength={12}
+            defaultValue={amount(line?.planned)} /></label>
+          <label>{t('actualIn', { currency })}<input name="actual" inputMode="decimal" maxLength={12}
+            defaultValue={amount(line?.actual)} aria-describedby="actual-hint" /></label>
         </div>
-        <p id="actual-hint" className="quiet">Clear Actual to use the ledger total.</p>
+        <p id="actual-hint" className="quiet">{t('clearActualHint')}</p>
         {(type === 'bills' || type === 'debt') && (
-          <label>Due date<input name="due" type="date" defaultValue={line?.due ?? ''} /></label>
+          <label>{t('dueDate')}<input name="due" type="date" defaultValue={line?.due ?? ''} /></label>
         )}
         {type === 'bills' && <label className="repeat-control">
-          <input name="paid" type="checkbox" defaultChecked={line?.paid} /> Paid
+          <input name="paid" type="checkbox" defaultChecked={line?.paid} /> {t('paid')}
         </label>}
-        <label>Notes<textarea name="notes" aria-label="Notes" rows={2} maxLength={500} defaultValue={line?.notes} /></label>
+        <label>{t('notes')}<textarea name="notes" aria-label={t('notes')} rows={2} maxLength={500} defaultValue={line?.notes} /></label>
         <label className="repeat-control">
           <input name="eachMonth" type="checkbox" defaultChecked={line?.directEachMonth ?? type === 'income'} />
-          <span>Each month<small>Carry the direct actual amount when copying the month.</small></span>
+          <span>{t('eachMonth')}<small>{t('repeatActualHint')}</small></span>
         </label>
-        {removing && <p className="form-error">Remove this budget item? Its transactions stay in the ledger.</p>}
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {removing && <p className="form-error">{t('removeBudgetPrompt')}</p>}
+        {error && <p className="form-error" role="alert">{t(error)}</p>}
         <EditorActions busy={saving} removing={removing} close={close} onRemove={line?.id ? remove : undefined}
-          saveLabel={line ? 'Save changes' : 'Add budget item'} />
+          saveLabel={t(line ? 'saveChanges' : 'addBudgetItem')} />
       </form>}
     </EditorDialog>
   )
@@ -107,11 +108,12 @@ export function BudgetDialog({ month, currency, group, line, onClose, onSaved }:
 export function MonthSettingsDialog({ data, onClose, onSaved, onMonthChange }: {
   data: MonthData
   onClose: () => void
-  onSaved: (message: string) => void
+  onSaved: (message: MessageKey) => void
   onMonthChange: (month: string) => void
 }) {
+  const { t, month: monthName } = useLocale()
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<MessageKey | null>(null)
   const [openMonth, setOpenMonth] = useState(data.month)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -124,27 +126,27 @@ export function MonthSettingsDialog({ data, onClose, onSaved, onMonthChange }: {
         data: { month: data.month, title: String(fields.get('title') ?? ''), currency: String(fields.get('currency') ?? '') },
       })
       if (result.error) setError(result.error)
-      else onSaved('Month settings updated.')
+      else onSaved('settingsUpdated')
     } catch {
-      setError('Could not confirm the save. Try again.')
+      setError('saveFailed')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <EditorDialog title="Month settings" busy={saving} onClose={onClose}>
-      {(close) => <form method="post" onSubmit={submit}>
-        <header><h2>Month settings</h2><p>{monthLabel(data.month)}</p></header>
-        <label>Month name<input name="title" defaultValue={data.title} maxLength={50} /></label>
-        <label>Currency<input name="currency" defaultValue={data.currency} maxLength={8} required /></label>
+    <EditorDialog title={t('monthSettings')} busy={saving} onClose={onClose}>
+      {(close) => <form method="post" noValidate onSubmit={submit}>
+        <header><h2>{t('monthSettings')}</h2><p>{monthName(data.month)}</p></header>
+        <label>{t('monthName')}<input name="title" defaultValue={data.title} placeholder={monthName(data.month)} maxLength={50} /></label>
+        <label>{t('currency')}<input name="currency" defaultValue={data.currency} maxLength={8} required /></label>
         <div className="month-jump">
-          <label>Open month<input type="month" value={openMonth} onChange={(event) => setOpenMonth(event.target.value)} /></label>
+          <label>{t('openMonth')}<input type="month" value={openMonth} onChange={(event) => setOpenMonth(event.target.value)} /></label>
           <button type="button" className="action" disabled={saving || !isMonth(openMonth) || openMonth === data.month}
-            onClick={() => { onClose(); onMonthChange(openMonth) }}>Open</button>
+            onClick={() => { onClose(); onMonthChange(openMonth) }}>{t('open')}</button>
         </div>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <EditorActions busy={saving} removing={false} close={close} saveLabel="Save settings" />
+        {error && <p className="form-error" role="alert">{t(error)}</p>}
+        <EditorActions busy={saving} removing={false} close={close} saveLabel={t('saveSettings')} />
       </form>}
     </EditorDialog>
   )

@@ -11,7 +11,7 @@ export const signIn = createServerFn({ method: 'POST' })
     setResponseHeader('Cache-Control', 'private, no-store')
     if (!data || typeof data.username !== 'string' || typeof data.password !== 'string'
       || !data.password || Buffer.byteLength(data.password) > 1024 || data.username.length > 128) {
-      return { error: 'Incorrect username or password.' }
+      return { error: 'invalidCredentials' as const }
     }
     return { error: await beginSession(data.username, data.password, data.remember === true) }
   })

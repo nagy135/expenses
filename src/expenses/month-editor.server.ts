@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 
 import { openExpensesDatabase, readLegacyMonth, transaction } from './database.server'
-import { canRepeat, categoryKey, dateInMonth, isEntryType, monthLabel, shiftMonth } from './model'
+import { canRepeat, categoryKey, dateInMonth, isEntryType, monthLabel, shiftMonth, uncategorizedName } from './model'
 import type { BudgetLine, EntryType, LedgerEntry, MonthData } from './model'
 
 type BudgetItem = {
@@ -56,7 +56,7 @@ function initialSnapshot(month: string, legacy = readLegacyMonth(month)): MonthS
     configured: setup.some((item) => item.type === line.type && categoryKey(item.label) === categoryKey(line.label)),
   }))
   const entries = data.entries.map((entry) => {
-    const name = entry.type === 'income' && entry.category === 'Uncategorized' ? entry.description : entry.category
+    const name = entry.type === 'income' && entry.category === uncategorizedName ? entry.description : entry.category
     return { ...entry, itemId: findItem(items, entry.type, name)?.id ?? null }
   })
   const sums = actuals(entries)
@@ -112,7 +112,7 @@ export function readMonth(month: string): MonthData {
   }
   const edited = database.prepare('SELECT month FROM editable_months').all() as { month: string }[]
   return {
-    month, title: snapshot.title || monthLabel(month), currency: snapshot.currency,
+    month, title: snapshot.title === monthLabel(month) ? '' : snapshot.title, currency: snapshot.currency,
     importedMonths: [...new Set([...legacy.data.importedMonths, ...edited.map((item) => item.month)])].sort(),
     totals, budgets, entries: snapshot.entries,
   }
@@ -129,7 +129,7 @@ function createItem(snapshot: MonthSnapshot, type: EntryType, label: string) {
 
 function assignItem(snapshot: MonthSnapshot, entry: LedgerEntry) {
   if (!isEntryType(entry.type)) return null
-  const label = entry.type === 'income' && entry.category === 'Uncategorized' ? entry.description : entry.category
+  const label = entry.type === 'income' && entry.category === uncategorizedName ? entry.description : entry.category
   return (findItem(snapshot.items, entry.type, label) ?? createItem(snapshot, entry.type, label)).id
 }
 
@@ -182,9 +182,9 @@ export function saveBudgetItem(month: string, input: ItemInput) {
   return transaction(() => {
     const snapshot = loadSnapshot(month)
     let item = input.id ? snapshot.items.find((line) => line.id === input.id) : undefined
-    if (input.id && !item) return 'This budget item has already been removed.'
+    if (input.id && !item) return 'budgetAlreadyRemoved' as const
     const duplicate = findItem(snapshot.items, input.type, input.label)
-    if (duplicate && duplicate.id !== item?.id) return 'A budget item with that name already exists in this group.'
+    if (duplicate && duplicate.id !== item?.id) return 'duplicateBudget' as const
     item ??= createItem(snapshot, input.type, input.label)
     const formerLabel = item.label
     Object.assign(item, {

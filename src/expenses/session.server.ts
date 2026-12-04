@@ -7,6 +7,7 @@ import { deleteCookie, getCookie, getRequestHeader, setCookie } from '@tanstack/
 
 import { openExpensesDatabase } from './database.server'
 import { derivePassword } from './password.server'
+import type { MessageKey } from './translations'
 
 const cookieName = '__Host-expenses'
 const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const
@@ -42,9 +43,9 @@ export function hasSession() {
   `).get(hash, credential.id, now()))
 }
 
-export async function beginSession(username: string, password: string, remember: boolean) {
+export async function beginSession(username: string, password: string, remember: boolean): Promise<MessageKey | null> {
   const credential = passwordCredential()
-  if (!credential) return 'Sign-in is unavailable.'
+  if (!credential) return 'unavailableLogin'
   const database = openExpensesDatabase()
   const timestamp = now()
   const proxyIp = getRequestHeader('x-expenses-client')
@@ -57,11 +58,11 @@ export async function beginSession(username: string, password: string, remember:
     WHERE attempts < ?
     RETURNING attempts
   `).get(client, timestamp + attemptWindowSeconds, maxAttempts)
-  if (!attempt) return 'Too many attempts. Try again in 15 minutes.'
+  if (!attempt) return 'tooManyAttempts'
 
   const candidate = await derivePassword(password, credential.salt)
   if (!timingSafeEqual(candidate, credential.hash) || username !== 'viktor') {
-    return 'Incorrect username or password.'
+    return 'invalidCredentials'
   }
 
   const token = randomBytes(32).toString('base64url')

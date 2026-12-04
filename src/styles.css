@@ -230,3 +230,13 @@ section.panel{background:var(--sheet);border:1px solid var(--rule);border-radius
 .cash-flow summary{cursor:pointer;font-weight:600}
 .record-dialog footer .remove-item{margin-right:auto;color:var(--over)}
 .month-jump{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+
+header.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start}
+header.top .brand{align-self:center}
+header.top .tools{justify-content:flex-end}
+.language-selector{padding:7px 8px;max-width:100%;border:1px solid var(--rule);border-radius:8px;background:var(--sheet);font-size:14px;cursor:pointer}
+.login-language{position:absolute;top:20px;right:24px}
+@media (max-width:780px){
+  header.top .tools{grid-column:1/-1;grid-row:2;justify-content:flex-start}
+  header.top .language-selector{grid-column:3;grid-row:1;justify-self:end}
+}
