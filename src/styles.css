@@ -217,3 +217,16 @@ section.panel{background:var(--sheet);border:1px solid var(--rule);border-radius
 .record-dialog .repeat-control input{margin:2px 0 0;width:16px;height:16px;flex:none;accent-color:var(--bills)}
 .record-dialog .repeat-control small{display:block;color:var(--ink-2);font-weight:400}
 .record-dialog .imported-record{display:flex;justify-content:space-between;gap:8px;color:var(--ink);overflow-wrap:anywhere}
+
+.budget-group-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.budget-group-heading .gh{margin:0}
+.small-action{padding:5px 8px;font-size:12px}
+.budget-edit-row{display:flex;align-items:flex-start;gap:8px}
+.budget-edit-row .brow{margin:0;min-width:0;flex:1}
+.budget-edit-row .edit-record{margin-top:7px;flex:none}
+.budget-meta{display:grid;gap:2px;margin-top:4px;font-size:12px;color:var(--ink-2)}
+.budget-notes{white-space:pre-wrap;overflow-wrap:anywhere}
+.cash-flow{border-top:1px solid var(--rule);margin-top:14px;padding-top:10px;font-size:13px}
+.cash-flow summary{cursor:pointer;font-weight:600}
+.record-dialog footer .remove-item{margin-right:auto;color:var(--over)}
+.month-jump{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}

@@ -1,7 +1,7 @@
-import { categoryKey, isDate } from './model'
+import { categoryKey, currencyInput, defaultCurrency, isDate } from './model'
 import type { BudgetLine, EntryType, LedgerEntry, MonthData } from './model'
 
-type Cell = { value: unknown; formula?: string }
+type Cell = { value: unknown; formula?: string; note?: string }
 type Cells = Map<string, Cell>
 
 const unsuffixedSheetYear = 2025
@@ -77,7 +77,12 @@ export function readArchive(month: string, cells: Cells) {
       if (!label) continue
       const planned = cents(get(group.plan, row))
       const actual = cents(get(group.actual, row))
-      budgets.push({ label, type: group.type, planned, actual })
+      const dueColumn = group.type === 'bills' ? 'K' : group.type === 'debt' ? 'C' : undefined
+      const due = dueColumn ? archiveDate(month, get(dueColumn, row)).date : null
+      const paid = group.type === 'bills' && get('I', row) === true
+      const notes = [...new Set([group.label, group.plan, group.actual]
+        .map((column) => cells.get(column + row)?.note).filter(Boolean))].join('\n')
+      budgets.push({ label, type: group.type, planned, actual, due, paid, notes })
       const key = categoryKey(label)
       if (!categories.has(key)) categories.set(key, group.type)
       const address = group.actual + row
@@ -91,6 +96,7 @@ export function readArchive(month: string, cells: Cells) {
           notes: '',
           amountCents: actual,
           eachMonth: group.type === 'income',
+          direct: true,
         })
       }
     }
@@ -122,5 +128,7 @@ export function readArchive(month: string, cells: Cells) {
     const amountCents = (entry.amountCents ?? 0) - listed
     if (amountCents) entries.push({ ...entry, amountCents })
   }
-  return { totals, budgets, entries }
+  const sourceCurrency = text(get('E', 9))
+  const currency = sourceCurrency === '€' || !sourceCurrency ? defaultCurrency : currencyInput(sourceCurrency)
+  return { totals, budgets, entries, currency }
 }

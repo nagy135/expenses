@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto'
 import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import schema from '../../scripts/schema.sql?raw'
-import { canRepeat, categoryKey, dateInMonth, shiftMonth } from './model'
+import { canRepeat, categoryKey, monthLabel } from './model'
 import type { BudgetLine, EntryType, LedgerEntry, MonthData } from './model'
 import { readArchive, sheetMonth } from './workbook.server'
 
@@ -39,9 +38,8 @@ type RecordRow = {
   amount_cents: number
 }
 type SavedBudget = Pick<BudgetLine, 'label' | 'type' | 'planned'>
-type RecordInput = RecordRow & { eachMonth: boolean }
 
-function monthState(month: string): { setup: BudgetLine[]; data: MonthData } {
+export function readLegacyMonth(month: string): { setup: BudgetLine[]; data: MonthData } {
   const database = openExpensesDatabase()
   const sheets = (database.prepare('SELECT gid, name FROM sheets ORDER BY position').all() as SheetRow[])
     .map((sheet) => ({ ...sheet, month: sheetMonth(sheet.name) }))
@@ -97,20 +95,18 @@ function monthState(month: string): { setup: BudgetLine[]; data: MonthData } {
         eachMonth: canRepeat(entry) && (recurrence.get(entry.id) ?? entry.eachMonth),
       }))],
       month,
+      title: monthLabel(month),
+      currency: archive.currency,
       importedMonths,
     },
   }
-}
-
-export function readMonth(month: string): MonthData {
-  return monthState(month).data
 }
 
 function budgetKey(line: SavedBudget) {
   return JSON.stringify([line.type, categoryKey(line.label)])
 }
 
-function transaction<T>(work: (database: DatabaseSync) => T) {
+export function transaction<T>(work: (database: DatabaseSync) => T) {
   const database = openExpensesDatabase()
   database.exec('BEGIN IMMEDIATE')
   try {
@@ -121,105 +117,4 @@ function transaction<T>(work: (database: DatabaseSync) => T) {
     database.exec('ROLLBACK')
     throw error
   }
-}
-
-function saveRecurrence(database: DatabaseSync, month: string, id: string, eachMonth: boolean) {
-  database.prepare(`
-    INSERT INTO record_recurrence VALUES (?, ?, ?)
-    ON CONFLICT(month, record_id) DO UPDATE SET each_month = excluded.each_month
-  `).run(month, id, Number(eachMonth))
-}
-
-function insertRecord(database: DatabaseSync, record: RecordRow) {
-  const result = database.prepare(`
-    INSERT INTO records (id, month, date, type, category, description, notes, amount_cents)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO NOTHING
-  `).run(record.id, record.month, record.date, record.type, record.category, record.description, record.notes, record.amount_cents)
-  return Boolean(result.changes)
-}
-
-export function writeRecord({ eachMonth, ...record }: RecordInput, edit: boolean) {
-  return transaction((database) => {
-    if (edit) {
-      const result = database.prepare(`
-        UPDATE records SET date = ?, type = ?, category = ?, description = ?, notes = ?, amount_cents = ?
-        WHERE month = ? AND id = ?
-      `).run(record.date, record.type, record.category, record.description, record.notes, record.amount_cents, record.month, record.id)
-      if (!result.changes) return false
-    } else if (!insertRecord(database, record)) {
-      const current = database.prepare('SELECT * FROM records WHERE id = ?').get(record.id)
-      const existing = database.prepare('SELECT each_month FROM record_recurrence WHERE month = ? AND record_id = ?')
-        .get(record.month, record.id)
-      return Boolean(current && Object.entries(record).every(([field, value]) => current[field] === value)
-        && Boolean(existing?.each_month) === eachMonth)
-    }
-    saveRecurrence(database, record.month, record.id, eachMonth)
-    return true
-  })
-}
-
-export function setImportedRecurrence(month: string, id: string, eachMonth: boolean) {
-  return transaction((database) => {
-    const entry = readMonth(month).entries.find((item) => item.id === id)
-    if (!entry || !canRepeat(entry)) return false
-    saveRecurrence(database, month, id, eachMonth)
-    return true
-  })
-}
-
-function copyId(month: string, entry: LedgerEntry) {
-  return 'copy-' + createHash('sha256').update(JSON.stringify([month, entry.id])).digest('hex')
-}
-
-function recordKey(entry: LedgerEntry) {
-  return JSON.stringify([entry.type, categoryKey(entry.category), categoryKey(entry.description)])
-}
-
-export function copyPreviousMonth(month: string) {
-  return transaction((database) => {
-    const previous = monthState(shiftMonth(month, -1))
-    const target = monthState(month)
-    const categories = new Set(target.setup.map(budgetKey))
-    let budgetLines = 0
-    const insertBudget = database.prepare('INSERT INTO month_budget_lines VALUES (?, ?, ?, ?, ?)')
-    for (const line of previous.setup) {
-      const key = budgetKey(line)
-      if (categories.has(key)) continue
-      insertBudget.run(month, line.type, line.label, categoryKey(line.label), line.planned)
-      categories.add(key)
-      budgetLines++
-    }
-
-    const inheritedIds = new Set(target.data.entries.map((entry) => entry.id))
-    const repeat = previous.data.entries.filter(canRepeat).filter((entry) => entry.eachMonth)
-    const currentCopyIds = new Set(previous.data.entries.map((entry) => copyId(month, entry)))
-    const unmatched = new Map<string, number>()
-    for (const entry of target.data.entries) {
-      if (currentCopyIds.has(entry.id)) continue
-      const key = recordKey(entry)
-      unmatched.set(key, (unmatched.get(key) ?? 0) + 1)
-    }
-
-    let records = 0
-    for (const entry of repeat) {
-      const id = copyId(month, entry)
-      if (inheritedIds.has(id)) continue
-      const key = recordKey(entry)
-      const matches = unmatched.get(key) ?? 0
-      if (matches) {
-        unmatched.set(key, matches - 1)
-        continue
-      }
-      if (insertRecord(database, {
-        id, month, date: dateInMonth(month, entry.date ? Number(entry.date.slice(-2)) : 1), type: entry.type,
-        category: entry.category, description: entry.description, notes: entry.notes,
-        amount_cents: entry.amountCents,
-      })) {
-        saveRecurrence(database, month, id, true)
-        records++
-      }
-    }
-    return { budgetLines, records }
-  })
 }

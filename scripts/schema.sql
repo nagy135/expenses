@@ -61,3 +61,8 @@ CREATE TABLE IF NOT EXISTS month_budget_lines (
   planned INTEGER,
   PRIMARY KEY (month, type, label_key)
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS editable_months (
+  month TEXT PRIMARY KEY,
+  snapshot TEXT NOT NULL CHECK (json_valid(snapshot))
+) STRICT;

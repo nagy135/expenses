@@ -22,6 +22,8 @@ export type LedgerEntry = {
   amountCents: number | null
   amountLabel?: string
   eachMonth: boolean
+  itemId?: string | null
+  direct?: boolean
 }
 
 export type BudgetLine = {
@@ -29,10 +31,17 @@ export type BudgetLine = {
   type: EntryType
   planned: number | null
   actual: number | null
+  id?: string
+  due?: string | null
+  paid?: boolean
+  notes?: string
+  directEachMonth?: boolean
 }
 
 export type MonthData = {
   month: string
+  title: string
+  currency: string
   importedMonths: string[]
   totals: Record<EntryType, number>
   budgets: BudgetLine[]
@@ -71,11 +80,30 @@ export function shiftMonth(month: string, offset: number) {
 
 const monthFormat = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const amountFormat = new Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' })
+const amountFormat = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const defaultCurrency = 'EUR'
 
 export const monthLabel = (month: string) => monthFormat.format(new Date(month + '-01T00:00:00Z'))
 export const dayLabel = (date: string) => dateFormat.format(new Date(date + 'T00:00:00Z'))
-export const euros = (cents: number) => amountFormat.format(cents / 100)
+export function formatMoney(cents: number, currency = defaultCurrency) {
+  if (/^[A-Z]{3}$/.test(currency)) {
+    return new Intl.NumberFormat('en', {
+      style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
+    }).format(cents / 100)
+  }
+  return (cents < 0 ? '−' : '') + currency + amountFormat.format(Math.abs(cents) / 100)
+}
+
+export function parseAmount(input: string): number | null | undefined {
+  const value = input.trim().replace(',', '.')
+  if (!value) return null
+  return /^-?\d{1,8}(?:\.\d{1,2})?$/.test(value) ? Math.round(Number(value) * 100) : undefined
+}
+
+export function currencyInput(value: string) {
+  const currency = value.trim()
+  return /^[a-z]{3}$/i.test(currency) ? currency.toUpperCase() : currency
+}
 
 export function signedAmount(entry: LedgerEntry) {
   return (entry.amountCents ?? 0) * (entry.type === 'income' ? 1 : -1)
